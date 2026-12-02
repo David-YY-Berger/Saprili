@@ -7,6 +7,7 @@ const OPTIONS: { output: PrintOutput; label: string }[] = [
   { output: 'book', label: 'Print book' },
   { output: 'bookA4', label: 'Print book with cover (A4 PDF)' },
   { output: 'colouring', label: 'Print colouring book' },
+  { output: 'colouringA4', label: 'Print colouring book with cover (A4 PDF)' },
   { output: 'cover', label: 'Print cover' },
 ];
 

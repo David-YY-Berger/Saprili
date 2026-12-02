@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { createEmptyBook, createStoryPage } from '@/domain/factories';
 import { buildPrintDocument, computeSheetLayout } from './printJob';
 
-
 const shop = {
   trim: { widthMm: 206, heightMm: 291 },
   bleedMm: 3,
@@ -42,6 +41,19 @@ describe('print job layout', () => {
     expect(widthMm).toBeGreaterThanOrEqual(210);
     expect(heightMm).toBeGreaterThanOrEqual(297);
     for (const sheet of doc.sheets) expect(sheet.sheetSizeMm).toEqual({ widthMm, heightMm });
+  });
+
+  it('builds the A4 colouring book with colouring editions on every sheet', () => {
+    const book = createEmptyBook({ id: 'a4c', nowIso: '2026-01-01T00:00:00.000Z' });
+    book.storyPages = [createStoryPage(), createStoryPage()];
+    const doc = buildPrintDocument(book, {
+      bookId: book.id,
+      output: 'colouringA4',
+      sheetMode: 'exact',
+    });
+    expect(doc.sheets[0]?.coverPanel).toBe('front');
+    expect(doc.sheets.at(-1)?.coverPanel).toBe('back');
+    expect(doc.sheets.every((sheet) => sheet.edition === 'colouring')).toBe(true);
   });
 
   it('builds reading-order sheets and selects a single requested page', () => {
@@ -129,7 +141,11 @@ describe('print job layout', () => {
 
   it('prints the cover at exact size even in centredA4 mode', () => {
     const book = createEmptyBook({ id: 'cover3', nowIso: '2026-01-01T00:00:00.000Z' });
-    const doc = buildPrintDocument(book, { bookId: book.id, output: 'cover', sheetMode: 'centredA4' });
+    const doc = buildPrintDocument(book, {
+      bookId: book.id,
+      output: 'cover',
+      sheetMode: 'centredA4',
+    });
     expect(doc.sheets[0]?.sheetSizeMm).toEqual({ widthMm: 466, heightMm: 327 });
   });
 

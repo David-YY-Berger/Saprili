@@ -48,7 +48,11 @@ export function PreflightDialog({
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<unknown>(null);
   const reportEdition: Edition =
-    output === 'colouring' ? 'colouring' : output ? 'colour' : selectedEdition;
+    output === 'colouring' || output === 'colouringA4'
+      ? 'colouring'
+      : output
+        ? 'colour'
+        : selectedEdition;
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -144,9 +148,11 @@ export function PreflightDialog({
               ? 'Single page'
               : output === 'cover'
                 ? 'Cover'
-                : output === 'bookA4'
-                  ? 'A4 book with cover (single PDF)'
-                  : 'Print book'}
+                : output === 'colouringA4'
+                  ? 'A4 colouring book with cover (single PDF)'
+                  : output === 'bookA4'
+                    ? 'A4 book with cover (single PDF)'
+                    : 'Print book'}
         </p>
       ) : (
         <label className="field">

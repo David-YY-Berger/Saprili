@@ -15,7 +15,7 @@ import { bookRepository, metaRepository } from '@/storage/repositories';
 import type { Edition } from '@/layout/theme';
 import { createExportPageModel } from './pageModel';
 
-export type PrintOutput = 'book' | 'colouring' | 'cover' | 'page' | 'bookA4';
+export type PrintOutput = 'book' | 'colouring' | 'cover' | 'page' | 'bookA4' | 'colouringA4';
 export type CoverFormat = 'flat' | 'separate';
 
 export interface PrintJobSpec {
@@ -114,7 +114,11 @@ function getPageSide(book: Book, pageRef: PageRef): 'left' | 'right' {
 type InteriorPrintSpec = Parameters<typeof computeSheetLayout>[0];
 
 /** One A4 PDF: front cover, all pages in reading order, then the back cover. */
-function buildA4BookDocument(book: Book, printSpec: InteriorPrintSpec): PrintDocumentModel {
+function buildA4BookDocument(
+  book: Book,
+  printSpec: InteriorPrintSpec,
+  edition: Edition,
+): PrintDocumentModel {
   const geometry = computeCoverGeometry(book);
   const coverSpec: InteriorPrintSpec = {
     trim: { widthMm: geometry.frontPanelRect.width, heightMm: geometry.cutRect.height },
@@ -145,7 +149,7 @@ function buildA4BookDocument(book: Book, printSpec: InteriorPrintSpec): PrintDoc
     ...recentre(coverLayout),
     pageRef: null,
     side: 'right',
-    edition: 'colour',
+    edition,
     bleedMm: COVER_BLEED_MM,
     isCover: true,
     coverPanel,
@@ -156,7 +160,7 @@ function buildA4BookDocument(book: Book, printSpec: InteriorPrintSpec): PrintDoc
       ...interior,
       pageRef: page.pageRef,
       side: page.pageRef ? getPageSide(book, page.pageRef) : 'right',
-      edition: 'colour',
+      edition,
       bleedMm: printSpec.bleedMm,
     }),
   );
@@ -219,7 +223,8 @@ export function buildPrintDocument(
       ],
     };
   }
-  if (spec.output === 'bookA4') return buildA4BookDocument(book, printSpec);
+  if (spec.output === 'bookA4') return buildA4BookDocument(book, printSpec, 'colour');
+  if (spec.output === 'colouringA4') return buildA4BookDocument(book, printSpec, 'colouring');
   const layout = computeSheetLayout(printSpec, spec.sheetMode);
   const edition: Edition = spec.output === 'colouring' ? 'colouring' : 'colour';
   let sheetRefs = createExportPageModel(book).pages.map((page) => page.pageRef);

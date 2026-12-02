@@ -28,9 +28,11 @@ export function buildPrintFileName(
           ? `${coverEdition === 'colouring' ? 'colouring book cover' : 'cover'}${
               coverFormat === 'separate' ? ' - separate pages' : ''
             }`
-          : output === 'bookA4'
-            ? 'A4 book with cover'
-            : 'print book';
+          : output === 'colouringA4'
+            ? 'A4 colouring book with cover'
+            : output === 'bookA4'
+              ? 'A4 book with cover'
+              : 'print book';
   const safeTitle = book.title.replace(/[<>:"/\\|?*]/g, '-').trim() || 'Saprili';
   return `${safeTitle} - ${suffix}`;
 }
