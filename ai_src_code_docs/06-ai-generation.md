@@ -32,6 +32,7 @@ Built in `ai/prompts.ts` from instruction constants in `ai/promptTemplates.ts` (
 `generateIllustrationForPage`, `generateColouringForPage`, `generateCoverIllustration`, `generateBackCoverIllustration`, `restoreIllustrationVersion`, `uploadOwnIllustration`, `pushIllustrationVersion`, `markColouringOutdated`.
 - Stores images as returned (`meta.source = generated`, model, date). Replacing an illustration moves the old one to history (max 3; older images deleted) and marks that page's colouring `outdated`.
 - Saves with reason `generation` only after success. Each result is applied to the freshly re-read book under a per-book lock (`applyToLatestBook`), so concurrent jobs never lose results; the open page editor merges generated pictures (`useBookStore.mergeGenerated`).
+- In the page editor, illustration, colouring, upload and restore operations block further image operations only on their own page; other pages can start their own work while it runs.
 
 ## Job queue (runs in the service worker)
 - **Job:** `id`, `batchId`, `bookId`, `kind` (`illustration|colouring|coverIllustration`), `target` (`{story, pageId}` | `{cover}`), `overwrite`, `dependsOnJobId`, `status` (`queued|running|succeeded|failed|cancelled|paused`), `step` (`pending|generating|postprocessing|saving|done`), `attempts`, `errorCode?`, `errorMessage?`, `retryAfter?`, timestamps. **JobBatch:** `id`, `bookId`, `jobIds`, `createdAt`, `state` (`running|paused|completed|cancelled`), `pauseReason?`.

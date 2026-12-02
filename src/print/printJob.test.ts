@@ -31,6 +31,19 @@ describe('print job layout', () => {
     expect(small.sheetSizeMm.heightMm).toBeGreaterThanOrEqual(297);
   });
 
+  it('builds a single A4 document with the front cover first and the back cover last', () => {
+    const book = createEmptyBook({ id: 'a4', nowIso: '2026-01-01T00:00:00.000Z' });
+    book.storyPages = [createStoryPage(), createStoryPage()];
+    const doc = buildPrintDocument(book, { bookId: book.id, output: 'bookA4', sheetMode: 'exact' });
+    expect(doc.sheets[0]?.coverPanel).toBe('front');
+    expect(doc.sheets.at(-1)?.coverPanel).toBe('back');
+    expect(doc.sheets).toHaveLength(6);
+    const { widthMm, heightMm } = doc.sheets[0]!.sheetSizeMm;
+    expect(widthMm).toBeGreaterThanOrEqual(210);
+    expect(heightMm).toBeGreaterThanOrEqual(297);
+    for (const sheet of doc.sheets) expect(sheet.sheetSizeMm).toEqual({ widthMm, heightMm });
+  });
+
   it('builds reading-order sheets and selects a single requested page', () => {
     const book = createEmptyBook({ id: 'print', nowIso: '2026-01-01T00:00:00.000Z' });
     book.storyPages = [createStoryPage(), createStoryPage()];

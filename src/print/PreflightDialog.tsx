@@ -144,7 +144,9 @@ export function PreflightDialog({
               ? 'Single page'
               : output === 'cover'
                 ? 'Cover'
-                : 'Print book'}
+                : output === 'bookA4'
+                  ? 'A4 book with cover (single PDF)'
+                  : 'Print book'}
         </p>
       ) : (
         <label className="field">

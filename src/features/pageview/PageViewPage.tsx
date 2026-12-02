@@ -48,6 +48,7 @@ function readPhotos(book: Book, pageRef: PageRef): PhotoRef[] {
 export function PageViewPage({ book: initialBook, pageId }: { book: Book; pageId: string }) {
   const loadedBook = useBookStore((state) => state.book);
   const loadBook = useBookStore((state) => state.loadBook);
+  const mergeGenerated = useBookStore((state) => state.mergeGenerated);
   const updateBook = useBookStore((state) => state.updateBook);
   const commit = useBookStore((state) => state.commit);
   const book = loadedBook?.id === initialBook.id ? loadedBook : initialBook;
@@ -63,7 +64,10 @@ export function PageViewPage({ book: initialBook, pageId }: { book: Book; pageId
   const importingRef = useRef(false);
   const canEditPhotos = storeReady && selectedPageRef?.kind !== 'colophon';
   const beforeGeneration = useCallback(() => commit('userEdit'), [commit]);
-  const afterGeneration = useCallback(() => loadBook(initialBook.id), [initialBook.id, loadBook]);
+  const afterGeneration = useCallback(
+    () => mergeGenerated(initialBook.id),
+    [initialBook.id, mergeGenerated],
+  );
 
   const backToBook = async () => {
     setLeaving(true);

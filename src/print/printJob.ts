@@ -15,7 +15,7 @@ import { bookRepository, metaRepository } from '@/storage/repositories';
 import type { Edition } from '@/layout/theme';
 import { createExportPageModel } from './pageModel';
 
-export type PrintOutput = 'book' | 'colouring' | 'cover' | 'page';
+export type PrintOutput = 'book' | 'colouring' | 'cover' | 'page' | 'bookA4';
 export type CoverFormat = 'flat' | 'separate';
 
 export interface PrintJobSpec {
@@ -111,6 +111,58 @@ function getPageSide(book: Book, pageRef: PageRef): 'left' | 'right' {
   return 'right';
 }
 
+type InteriorPrintSpec = Parameters<typeof computeSheetLayout>[0];
+
+/** One A4 PDF: front cover, all pages in reading order, then the back cover. */
+function buildA4BookDocument(book: Book, printSpec: InteriorPrintSpec): PrintDocumentModel {
+  const geometry = computeCoverGeometry(book);
+  const coverSpec: InteriorPrintSpec = {
+    trim: { widthMm: geometry.frontPanelRect.width, heightMm: geometry.cutRect.height },
+    bleedMm: COVER_BLEED_MM,
+    cropMark: { lengthMm: 0, offsetMm: 0 },
+  };
+  const interiorLayout = computeSheetLayout(printSpec, 'centredA4');
+  const coverLayout = computeSheetLayout(coverSpec, 'centredA4');
+  // A PDF has a single page size, so every sheet shares the largest size needed.
+  const size = {
+    widthMm: Math.max(interiorLayout.sheetSizeMm.widthMm, coverLayout.sheetSizeMm.widthMm),
+    heightMm: Math.max(interiorLayout.sheetSizeMm.heightMm, coverLayout.sheetSizeMm.heightMm),
+  };
+  const recentre = (layout: SheetLayout): SheetLayout => {
+    const dx = (size.widthMm - layout.sheetSizeMm.widthMm) / 2;
+    const dy = (size.heightMm - layout.sheetSizeMm.heightMm) / 2;
+    return {
+      sheetSizeMm: size,
+      placementMm: {
+        ...layout.placementMm,
+        leftMm: layout.placementMm.leftMm + dx,
+        topMm: layout.placementMm.topMm + dy,
+      },
+      trimRect: { ...layout.trimRect, x: layout.trimRect.x + dx, y: layout.trimRect.y + dy },
+    };
+  };
+  const coverSheet = (coverPanel: CoverPanel): SheetModel => ({
+    ...recentre(coverLayout),
+    pageRef: null,
+    side: 'right',
+    edition: 'colour',
+    bleedMm: COVER_BLEED_MM,
+    isCover: true,
+    coverPanel,
+  });
+  const interior = recentre(interiorLayout);
+  const pages = createExportPageModel(book).pages.map(
+    (page): SheetModel => ({
+      ...interior,
+      pageRef: page.pageRef,
+      side: page.pageRef ? getPageSide(book, page.pageRef) : 'right',
+      edition: 'colour',
+      bleedMm: printSpec.bleedMm,
+    }),
+  );
+  return { sheets: [coverSheet('front'), ...pages, coverSheet('back')] };
+}
+
 export function buildPrintDocument(
   book: Book,
   spec: PrintJobSpec,
@@ -167,6 +219,7 @@ export function buildPrintDocument(
       ],
     };
   }
+  if (spec.output === 'bookA4') return buildA4BookDocument(book, printSpec);
   const layout = computeSheetLayout(printSpec, spec.sheetMode);
   const edition: Edition = spec.output === 'colouring' ? 'colouring' : 'colour';
   let sheetRefs = createExportPageModel(book).pages.map((page) => page.pageRef);

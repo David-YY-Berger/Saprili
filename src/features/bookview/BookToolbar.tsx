@@ -2,6 +2,8 @@
 import type { ReactNode } from 'react';
 import { Button } from '@/ui/Button';
 import { SlidersIcon } from '@/ui/icons';
+import type { PrintOutput } from '@/print/printJob';
+import { PrintMenu } from './PrintMenu';
 
 export function BookToolbar({
   pairCount,
@@ -12,9 +14,7 @@ export function BookToolbar({
   onCharacters,
   onImport,
   onPreflight,
-  onPrintBook,
-  onPrintColouring,
-  onPrintCover,
+  onPrint,
   onGenerate,
   backupSlot,
   generateChip,
@@ -27,24 +27,14 @@ export function BookToolbar({
   onCharacters: () => void;
   onImport?: () => void;
   onPreflight: () => void;
-  onPrintBook: () => void;
-  onPrintColouring: () => void;
-  onPrintCover: () => void;
+  onPrint: (output: PrintOutput) => void;
   onGenerate: () => void;
   backupSlot: ReactNode;
   generateChip?: ReactNode;
 }) {
   return (
     <div aria-label="Book actions" className="book-toolbar">
-      <Button disabled={disabled} onClick={onPrintBook} variant="secondary">
-        Print book
-      </Button>
-      <Button disabled={disabled} onClick={onPrintColouring} variant="secondary">
-        Print colouring book
-      </Button>
-      <Button disabled={disabled} onClick={onPrintCover} variant="secondary">
-        Print cover
-      </Button>
+      <PrintMenu disabled={disabled} onPrint={onPrint} />
       {backupSlot}
       <Button disabled={disabled} onClick={onGenerate} variant="secondary">
         Generate

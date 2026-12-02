@@ -122,16 +122,8 @@ export function BookViewPage({ book: initialBook }: { book: Book }) {
           setPrintOutput(undefined);
           setPreflightOpen(true);
         }}
-        onPrintBook={() => {
-          setPrintOutput('book');
-          setPreflightOpen(true);
-        }}
-        onPrintColouring={() => {
-          setPrintOutput('colouring');
-          setPreflightOpen(true);
-        }}
-        onPrintCover={() => {
-          setPrintOutput('cover');
+        onPrint={(output) => {
+          setPrintOutput(output);
           setPreflightOpen(true);
         }}
         backupSlot={

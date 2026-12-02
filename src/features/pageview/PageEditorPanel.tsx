@@ -50,7 +50,7 @@ export function PageEditorPanel({
   onGenerationComplete: (book: Book) => Promise<unknown> | unknown;
   importDisabled: boolean;
 }) {
-  const generation = useGenerationRun(book.id, beforeGeneration, onGenerationComplete);
+  const generation = useGenerationRun(book.id, beforeGeneration, onGenerationComplete, pageRef.id);
   if (pageRef.kind === 'colophon') {
     return (
       <section aria-labelledby="page-editor-heading" className="page-editor surface-card">

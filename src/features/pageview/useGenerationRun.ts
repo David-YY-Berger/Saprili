@@ -17,17 +17,51 @@ export type GenerationAction =
   | 'coverCharacters'
   | 'backCover';
 
+interface RunState {
+  running: boolean;
+  error: unknown;
+  omittedPhotoCount: number;
+}
+
+const idleState: RunState = { running: false, error: null, omittedPhotoCount: 0 };
+const coverTarget = 'cover';
+
 export function useGenerationRun(
   bookId: string,
   beforeGeneration: () => Promise<unknown>,
   onComplete: (book: Book) => Promise<unknown> | unknown,
+  activePageId?: string,
 ) {
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [settingsError, setSettingsError] = useState<unknown>(null);
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [omittedPhotoCount, setOmittedPhotoCount] = useState(0);
-  const runningRef = useRef(false);
+  const [runs, setRuns] = useState<Record<string, RunState>>({});
+  const runningRef = useRef(new Set<string>());
+  const activeRun = runs[activePageId ?? coverTarget] ?? idleState;
+
+  const updateRun = useCallback((target: string, patch: Partial<RunState>) => {
+    setRuns((current) => ({
+      ...current,
+      [target]: { ...(current[target] ?? idleState), ...patch },
+    }));
+  }, []);
+
+  const startRun = useCallback(
+    (target: string) => {
+      if (runningRef.current.has(target)) return false;
+      runningRef.current.add(target);
+      updateRun(target, { running: true, error: null, omittedPhotoCount: 0 });
+      return true;
+    },
+    [updateRun],
+  );
+
+  const finishRun = useCallback(
+    (target: string) => {
+      runningRef.current.delete(target);
+      updateRun(target, { running: false });
+    },
+    [updateRun],
+  );
 
   const loadSettings = useCallback(async () => {
     setSettingsError(null);
@@ -44,36 +78,33 @@ export function useGenerationRun(
 
   const run = useCallback(
     async (action: GenerationAction, pageId?: string, options: GenerationOptions = {}) => {
-      setError(null);
-      setOmittedPhotoCount(0);
+      const target = pageId ?? coverTarget;
+      if (runningRef.current.has(target)) return;
+      updateRun(target, { error: null, omittedPhotoCount: 0 });
       if (settingsError !== null) {
-        setError(settingsError);
+        updateRun(target, { error: settingsError });
         return;
       }
       if (settings === null) {
-        setError(new AppError('STORAGE_FAILED', { detail: 'AI settings have not loaded' }));
+        updateRun(target, {
+          error: new AppError('STORAGE_FAILED', { detail: 'AI settings have not loaded' }),
+        });
         return;
       }
       if (!settings.apiKey?.trim()) {
-        setError(new AppError('AI_NO_KEY'));
+        updateRun(target, { error: new AppError('AI_NO_KEY') });
         return;
       }
-      if (runningRef.current) return;
+      if (!startRun(target)) return;
       if (__SAPRILI_PROVIDER__ !== 'mock') {
         const permission = requestGeminiPermission();
-        runningRef.current = true;
-        setRunning(true);
         try {
           await permission;
         } catch (permissionError) {
-          setError(permissionError);
-          runningRef.current = false;
-          setRunning(false);
+          updateRun(target, { error: permissionError });
+          finishRun(target);
           return;
         }
-      } else {
-        runningRef.current = true;
-        setRunning(true);
       }
       try {
         await beforeGeneration();
@@ -114,24 +145,20 @@ export function useGenerationRun(
             result = await service.generateColouringForPage(bookId, pageId);
             break;
         }
-        setOmittedPhotoCount(result.omittedPhotoCount);
+        updateRun(target, { omittedPhotoCount: result.omittedPhotoCount });
         await onComplete(result.book);
       } catch (runError) {
-        setError(runError);
+        updateRun(target, { error: runError });
       } finally {
-        runningRef.current = false;
-        setRunning(false);
+        finishRun(target);
       }
     },
-    [beforeGeneration, bookId, onComplete, settings, settingsError],
+    [beforeGeneration, bookId, finishRun, onComplete, settings, settingsError, startRun, updateRun],
   );
 
   const runLocal = useCallback(
     async (pageId: string, file: File) => {
-      setError(null);
-      if (runningRef.current) return;
-      runningRef.current = true;
-      setRunning(true);
+      if (!startRun(pageId)) return;
       try {
         await beforeGeneration();
         const service = createGenerationService({
@@ -144,21 +171,17 @@ export function useGenerationRun(
         const book = await service.uploadOwnIllustration(bookId, pageId, file);
         await onComplete(book);
       } catch (runError) {
-        setError(runError);
+        updateRun(pageId, { error: runError });
       } finally {
-        runningRef.current = false;
-        setRunning(false);
+        finishRun(pageId);
       }
     },
-    [beforeGeneration, bookId, onComplete],
+    [beforeGeneration, bookId, finishRun, onComplete, startRun, updateRun],
   );
 
   const restoreVersion = useCallback(
     async (pageId: string, imageId: string) => {
-      setError(null);
-      if (runningRef.current) return;
-      runningRef.current = true;
-      setRunning(true);
+      if (!startRun(pageId)) return;
       try {
         await beforeGeneration();
         const service = createGenerationService({
@@ -171,21 +194,17 @@ export function useGenerationRun(
         const book = await service.restoreIllustrationVersion(bookId, pageId, imageId);
         await onComplete(book);
       } catch (restoreError) {
-        setError(restoreError);
+        updateRun(pageId, { error: restoreError });
       } finally {
-        runningRef.current = false;
-        setRunning(false);
+        finishRun(pageId);
       }
     },
-    [beforeGeneration, bookId, onComplete],
+    [beforeGeneration, bookId, finishRun, onComplete, startRun, updateRun],
   );
 
   const restoreCoverVersion = useCallback(
     async (imageId: string) => {
-      setError(null);
-      if (runningRef.current) return;
-      runningRef.current = true;
-      setRunning(true);
+      if (!startRun(coverTarget)) return;
       try {
         await beforeGeneration();
         const service = createGenerationService({
@@ -198,23 +217,22 @@ export function useGenerationRun(
         const book = await service.restoreCoverIllustrationVersion(bookId, imageId);
         await onComplete(book);
       } catch (restoreError) {
-        setError(restoreError);
+        updateRun(coverTarget, { error: restoreError });
       } finally {
-        runningRef.current = false;
-        setRunning(false);
+        finishRun(coverTarget);
       }
     },
-    [beforeGeneration, bookId, onComplete],
+    [beforeGeneration, bookId, finishRun, onComplete, startRun, updateRun],
   );
 
   return {
-    error: error === null ? null : toAppError(error),
-    omittedPhotoCount,
+    error: activeRun.error === null ? null : toAppError(activeRun.error),
+    omittedPhotoCount: activeRun.omittedPhotoCount,
     run,
     runLocal,
     restoreCoverVersion,
     restoreVersion,
-    running,
+    running: activeRun.running,
     settings,
     settingsLoaded: settings !== null || settingsError !== null,
   };
